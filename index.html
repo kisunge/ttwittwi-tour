@@ -247,6 +247,7 @@ dialog::backdrop{background:rgba(11,33,70,.52)}
   #callout canvas{display:none}
   .control .square{width:48px;height:42px}
 }
+.save-photo{display:block;width:100%;height:auto;margin-top:10px;box-shadow:0 0 0 2px var(--ink);-webkit-touch-callout:default}
 @media(prefers-reduced-motion:reduce){button.pixel{transition:none}}
 
 </style>
@@ -1697,12 +1698,37 @@ function takePhoto(){
     p.ctx.strokeText(handle,x,y+99);
     p.ctx.fillText(handle,x,y+99);
   });
+  _photoDataURL=photo.toDataURL('image/png');
+  if(_photoBlobURL){URL.revokeObjectURL(_photoBlobURL);_photoBlobURL=null}
+  _photoBlob=null;_photoFile=null;
+  try{
+    const parts=_photoDataURL.split(',');
+    const bin=atob(parts[1]);
+    const bytes=new Uint8Array(bin.length);
+    for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+    _photoBlob=new Blob([bytes],{type:'image/png'});
+    _photoBlobURL=URL.createObjectURL(_photoBlob);
+    if(typeof File==='function')_photoFile=new File([_photoBlob],'ttwittwi-tour-20270109.png',{type:'image/png'});
+  }catch(e){}
 }
-$('save').onclick=()=>{
+let _photoDataURL,_photoBlob,_photoBlobURL,_photoFile;
+$('save').onclick=async()=>{
+  const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const android=/Android/.test(navigator.userAgent);
+  const mobile=ios||android;
+  if(mobile&&_photoFile&&navigator.share&&navigator.canShare&&navigator.canShare({files:[_photoFile]})){
+    try{await navigator.share({files:[_photoFile]});return}
+    catch(e){if(e.name==='AbortError')return}
+  }
+  if(ios){
+    modal('사진 저장','save','<p class="lead">아래 사진을 길게 눌러 저장하세요.</p><img class="save-photo" alt="뛰뛰투어 기념사진" src="'+_photoDataURL+'">');
+    return;
+  }
   const link=document.createElement('a');
   link.download='뛰뛰투어-20270109.png';
-  link.href=$('photo').toDataURL('image/png');
-  link.click();
+  link.href=_photoBlobURL||_photoDataURL;
+  document.body.append(link);link.click();link.remove();
+  toast('기념사진을 저장했어요!');
 };
 
 </script>
