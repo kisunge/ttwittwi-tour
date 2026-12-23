@@ -1130,6 +1130,7 @@ const putIcons=(container=document)=>container.querySelectorAll('[data-icon]').f
 const world=$('world'),stage=$('stage'),dialog=$('modal');
 let screenName='home',choice=-1,background,course,art,W,H,pixelScale;
 let paused=false,tick=0,session=null,enabled=false,audio;
+let soundTouched=false,bgmTimer=null,bgmStep=0,bgmNext=0,bgmGain=null;
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 const labels=['home','select','play','finish'];
 putIcons();
@@ -1227,18 +1228,79 @@ function sound(notes,level=.035){
     tone.start(at);tone.stop(at+.2);
   });
 }
-$('sound').onclick=()=>{
+function ensureAudio(){
   if(!audio){
     try{audio=new (window.AudioContext||window.webkitAudioContext)()}
-    catch{toast('이 기기에서는 소리를 재생할 수 없어요.');return}
+    catch{return false}
+    bgmGain=audio.createGain();bgmGain.gain.value=0.35;bgmGain.connect(audio.destination);
   }
-  if(audio.state==='suspended')audio.resume();
-  enabled=!enabled;
+  return true;
+}
+const mtof=m=>440*2**((m-69)/12);
+const _l=[67,0,64,0,67,0,72,0,69,0,67,0,64,0,0,0,
+  65,0,64,0,62,0,65,0,69,0,0,67,65,0,0,0,
+  64,0,67,0,69,0,72,0,71,0,69,0,67,0,64,0,
+  65,0,64,0,62,0,64,0,60,0,0,0,62,0,64,0,
+  72,0,71,0,69,0,65,0,69,0,0,72,71,0,69,0,
+  67,0,64,0,65,0,67,0,64,0,0,0,0,0,0,0,
+  65,0,69,0,72,0,71,0,69,0,65,0,69,0,0,0,
+  67,0,65,0,64,0,62,0,60,0,0,62,0,64,0,0];
+const _b=[48,0,55,0,48,0,55,0,45,0,52,0,45,0,52,0,
+  41,0,48,0,41,0,48,0,45,0,52,0,45,0,52,0,
+  40,0,47,0,40,0,47,0,43,0,50,0,43,0,50,0,
+  41,0,48,0,41,0,48,0,36,0,43,0,36,0,43,0,
+  41,0,48,0,41,0,48,0,45,0,52,0,45,0,52,0,
+  36,0,43,0,36,0,43,0,48,0,55,0,48,0,55,0,
+  41,0,48,0,41,0,48,0,45,0,52,0,45,0,52,0,
+  43,0,50,0,43,0,50,0,36,0,43,0,36,0,43,0];
+const _n=[0,72,0,76,0,79,0,84,0,76,0,79,0,84,0,88,
+  0,77,0,81,0,84,0,89,0,81,0,84,0,89,0,93,
+  0,76,0,79,0,83,0,88,0,79,0,83,0,88,0,91,
+  0,77,0,81,0,84,0,89,0,81,0,84,0,89,0,93,
+  0,77,0,81,0,84,0,89,0,81,0,84,0,89,0,93,
+  0,72,0,76,0,79,0,84,0,76,0,79,0,84,0,88,
+  0,77,0,81,0,84,0,89,0,81,0,84,0,89,0,93,
+  0,79,0,83,0,88,0,91,0,83,0,88,0,91,0,95];
+function playVoice(type,midi,at,dur,vol){
+  const o=audio.createOscillator(),g=audio.createGain();
+  o.type=type;o.frequency.value=mtof(midi);
+  g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(vol,at+.008);
+  g.gain.exponentialRampToValueAtTime(.0001,at+dur);
+  o.connect(g).connect(bgmGain);o.start(at);o.stop(at+dur+.02);
+}
+function scheduleBgm(){
+  const spb=screenName==='play'?60/136/4:60/116/4;
+  if(bgmNext<audio.currentTime)bgmNext=audio.currentTime+.04;
+  while(bgmNext<audio.currentTime+.18){
+    const s=bgmStep%_l.length;
+    if(_l[s]){playVoice('triangle',_l[s],bgmNext,spb*3.2,.14);playVoice('square',_l[s],bgmNext,spb*1.6,.035)}
+    if(_b[s])playVoice('triangle',_b[s],bgmNext,spb*3.6,.18);
+    if(_n[s])playVoice('sine',_n[s],bgmNext,spb*1.8,.065);
+    bgmNext+=spb;bgmStep++;
+  }
+}
+function syncBgm(){
+  if(enabled&&!document.hidden&&!paused&&audio){
+    if(audio.state==='suspended')audio.resume();
+    if(!bgmTimer){bgmNext=audio.currentTime+.05;bgmTimer=setInterval(scheduleBgm,75)}
+  }else{
+    if(bgmTimer){clearInterval(bgmTimer);bgmTimer=null}
+    if(document.hidden&&audio&&audio.state==='running')audio.suspend();
+  }
+}
+function setSound(on){
+  enabled=on;
   $('sound').setAttribute('aria-pressed',String(enabled));
   $('sound').replaceChildren(icon(enabled?'on':'off'));
   $('sound').title=enabled?'소리 끄기':'소리 켜기';
   $('sound').setAttribute('aria-label',$('sound').title);
-  sound([523,659,784]);
+  syncBgm();
+}
+$('sound').onclick=()=>{
+  soundTouched=true;
+  if(!ensureAudio()){toast('이 기기에서는 소리를 재생할 수 없어요.');return}
+  setSound(!enabled);
+  if(enabled)sound([523,659,784]);
 };
 function show(name){
   screenName=name;
@@ -1252,6 +1314,7 @@ function show(name){
   $('toast').hidden=true;
   paused=false;
   if(dialog.open)dialog.close();
+  syncBgm();
   if(name==='play'){
     $('play').tabIndex=-1;$('play').focus({preventScroll:true});
   }else if(name==='select')$('choices').children[Math.max(0,choice)].focus({preventScroll:true});
@@ -1270,6 +1333,7 @@ function modal(title,name,html){
 function closeDialog(){
   if(dialog.open)dialog.close();
   if(screenName==='play')paused=false;
+  syncBgm();
   prev=performance.now();
 }
 $('close').onclick=closeDialog;
@@ -1370,7 +1434,7 @@ riders.forEach(({name,id},i)=>{
   btn.onclick=()=>pick(i);
   $('choices').append(btn);
 });
-$('choose').onclick=()=>{sound([440,659,880]);show('select')};
+$('choose').onclick=()=>{if(!soundTouched&&!enabled&&ensureAudio())setSound(true);sound([440,659,880]);show('select')};
 $('again').onclick=()=>show('select');
 $('back').onclick=()=>screenName==='play'?pauseRun():show('home');
 $('pause').onclick=()=>pauseRun();
@@ -1382,12 +1446,12 @@ document.addEventListener('keydown',e=>{
 });
 function pauseRun(){
   if(screenName!=='play'||paused)return;
-  paused=true;resetInput();
+  paused=true;resetInput();syncBgm();
   modal('잠깐 쉬어 가기','pause','<p>좌우로 끌거나 방향키로 움직여요. 친구에게 가까이 가면 하이파이브를 할 수 있어요!</p><div class="actions"><button id="quit" class="pixel">처음으로</button><button id="resume" class="pixel gold">계속 타기</button></div>');
   $('resume').onclick=closeDialog;
   $('quit').onclick=()=>show('home');
 }
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseRun()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){pauseRun();syncBgm()}else syncBgm()});
 window.addEventListener('blur',()=>{if(screenName==='play')pauseRun()});
 
 // The run lasts exactly 24 simulation seconds. The seven arrivals never depend on score.
