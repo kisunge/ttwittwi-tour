@@ -579,7 +579,7 @@ function icon(name) {
 const riders=[
   {name:'기성',id:'42.52_ttwieo',role:'든든한 뛰뛰투어 대장',line:'천천히 와. 같이 내려가자!',gear:['#ff4635','#b5203e','#ff9461','#ffcf26'],hair:'#412d33'},
   {name:'종현',id:'flymoon0621',role:'먹어도 먹어도 배고파',line:'다 타고 바비큐 먹으러 가자!',gear:['#ff9c17','#c25314','#ffe56a','#1363bc'],hair:'#242239'},
-  {name:'수인',id:'__nius',role:'나 물인간, 눈도 접수한다',line:'저기 점프대 보이지? 같이 갈래?',gear:['#9757f4','#5834bc','#d4a1ff','#ffae24'],hair:'#84412b'},
+  {name:'수인',id:'__nius',role:'나 물인간, 눈도 접수한다',line:'저기 점프대 보이지? 같이 갈래?',gear:['#9757f4','#5834bc','#d4a1ff','#47f1cb'],hair:'#84412b'},
   {name:'유진',id:'hope_lotte_win',role:'사람인가 천사인가',line:'왔구나! 손 잡아 줄까?',gear:['#ff6698','#c53363','#ffb6ca','#fff9cc'],hair:'#111119'},
   {name:'성득',id:'moondeuk_s',role:'쪼물딱 요리귀신 천.백.호',line:'저녁은 내게 맡겨! 일단 좀 쉬고…',gear:['#169c86','#0c636b','#6de1aa','#ff9921'],hair:'#312c39'},
   {name:'가람',id:'lotte__ram',role:'야구에 진심 롯친자 x 100',line:'최강 롯데! 최강 뛰뛰투어!',gear:['#122750','#0c1937','#365180','#fc3948'],hair:'#2e2135'},
@@ -587,6 +587,68 @@ const riders=[
   {name:'강현',id:'pparkkkang',role:'나랑 맥주마셔줄 사람?',line:'현이주모 맥주 내어오시오~',gear:['#4a59ab','#293369','#909bfb','#65e4e2'],hair:'#2b273b'}
 ];
 // A small articulated doll. Heads, gear and pose are composed per person, including the back view.
+// Suin's waves curl inward at the waist, behind the arms.
+const curlColors={x:INK,d:'#562739',b:riders[2].hair,c:'#b96232',a:'#e48b27',y:'#ffbf28',h:'#fff08c'};
+const sideWave=[
+  [16,'xxbbbbbb'],
+  [15,'xbbbbbbb'],
+  [14,'xbbccbbbb'],
+  [13,'xbbccbbdbb'],
+  [12,'xbccbbddbbb'],
+  [10,'xxccbbddbbbbb'],
+  [10,'xbccbbddbbccbb'],
+  [10,'xbbbbddbbccbbb'],
+  [11,'xbbbddbbccbbb'],
+  [12,'xbdddbbccbbb'],
+  [13,'xdddbbccbbd'],
+  [13,'xdbbccbbbdb'],
+  [12,'xbbccbbdccbb'],
+  [11,'xbccbbdccbbb'],
+  [10,'xbccbbccbacbx'],
+  [10,'xcccbccaayacx'],
+  [ 9,'xccbcaaayacx'],
+  [ 9,'xacbayhyacx'],
+  [ 9,'xayaahhyax'],
+  [ 9,'xyhyahyax'],
+  [ 9,'xyhyyyacx'],
+  [10,'xyyhyyax'],
+  [11,'xayyyaax'],
+  [12,'xxxxxx']
+];
+const backWave=[
+  'bbbbbbbbbbbbbbbbbbbbbbbb',
+  'bbbccbbbbbdbbbbbccbbbbbb',
+  'bbccbbdbbbdbbbbccbbbdbbb',
+  'bccbbdbbbccbbbcbbbddbbcb',
+  'ccbbdbbbccbbbcbbddbbbccb',
+  'bbbbccbbbbbccbbccbccbbbc',
+  'bbccabbbcbcaabbbbccbbbcc',
+  'bcaaabbcccaacbbbcacbbcca',
+  'cccaabbbbcaacbbbcaccbcaa',
+  'caayaaccaayaccccaayacaya',
+  'aayyyacaayyyaacaayyyayha',
+  'yyhhyayyhyyhyaaayhyyayya',
+  'yhyyaayyhhyyaaayhhyayacx',
+  'ayacxyyyhyacyyyhyayacax ',
+  'acxxxyyyyaayhhyyaacxxx  ',
+  'xx  xaaaaxxayyyyacx     ',
+  '     xxxx  xaaaaxx      ',
+  '            xxxx        '
+];
+function suinWaves(p,t,back=false){
+  const strands=back?backWave:sideWave;
+  strands.forEach((row,i)=>{
+    const [x,colors]=back?[20,row]:row;
+    const y=i+(back?19:14);
+    const shift=round(sin(t*Math.PI-Math.min(y,33)*.12)*clamp((y-24)*.14,0,1.25));
+    for(let j=0;j<colors.length;j++){
+      const color=curlColors[colors[j]];
+      if(!color)continue;
+      p.rect(x+j+shift,y,1,1,color);
+      if(!back)p.rect(63-x-j+shift,y,1,1,color);
+    }
+  });
+}
 function character(id,{t=0,back=false,pose='stand',lean=0,wave=false}={}){
   const d=riders[id], [cloth,shade,light,scarf]=d.gear,hair=d.hair;
   const c=paper(64,56),p=brush(c),{rect:r,box:b,oval:o,line:l,poly:q,ctx}=p;
@@ -626,13 +688,7 @@ function character(id,{t=0,back=false,pose='stand',lean=0,wave=false}={}){
       b(46,21+sway,8,7,2,hair);r(47,14+sway,3,5,'#a26138');
       outlined(41,12,5,7,1,scarf);
     }else if(id===2){
-      for(let j=0;j<4;j++){
-        for(const sign of [-1,1]){
-          const x=32+sign*(13+j%2*3)-6;
-          orb(x,14+j*5,12,12,j>1?'#ffb826':hair);
-          b(x+2,17+j*5,4,5,1,j>1?'#fff380':'#b76535');
-        }
-      }
+      suinWaves(p,t);
     }else if(id===5){
       outlined(17,13,30,24,3,hair);
       r(19,17,2,18,'#93523a');r(43,18,3,18,hairShadow);
@@ -724,13 +780,7 @@ function character(id,{t=0,back=false,pose='stand',lean=0,wave=false}={}){
     if(id!==3){b(22,18,18,9,3,hairShadow);r(22,17,20,7,hair)}
     if(id===6){orb(29,15,12,16,hair);r(31,19,3,8,'#995134')}
     if(id===5)r(20,16,24,14,hair);
-    if(id===2){
-      for(let j=0;j<4;j++){
-        const y=24+(j%2)*2;
-        o(19+j*6,y,9,10,'#ffbb25');o(19+j*6,y-5,9,10,hair);
-        r(21+j*6,y+5,2,3,'#ffef80');
-      }
-    }
+    if(id===2)suinWaves(p,t,true);
   }
   // Helmet, beanie, baseball cap or ear warmers, with different silhouettes.
   if(id===3){
