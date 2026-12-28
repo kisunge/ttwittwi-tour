@@ -2795,7 +2795,7 @@ function releaseAlbum(){
   if(albumURL)URL.revokeObjectURL(albumURL);
   albumURL=null;
   const link=$('saveAll');
-  link.removeAttribute('href');
+  link.removeAttribute('href');link.photo=null;
   link.setAttribute('aria-disabled','true');
 }
 function prepareAlbum(author,snaps){
@@ -2810,6 +2810,7 @@ function prepareAlbum(author,snaps){
     const canvas=printAlbum(author,shots);
     canvas.toBlob(blob=>{
       if(ticket===albumJob){
+        link.photo=blob;
         if(blob)link.href=albumURL=URL.createObjectURL(blob);
         else link.href=canvas.toDataURL('image/png');
         link.removeAttribute('aria-disabled');
@@ -2827,7 +2828,7 @@ function clearRoutePrint(){
   if(routeURL)URL.revokeObjectURL(routeURL);
   routeURL=null;
   $('printPreview').removeAttribute('src');
-  $('download').removeAttribute('href');
+  $('download').removeAttribute('href');$('download').photo=null;
 }
 function prepareRoute(author){
   clearRoutePrint();
@@ -2841,6 +2842,7 @@ function prepareRoute(author){
     const canvas=printRoute(author);
     canvas.toBlob(blob=>{
       if(ticket===routeJob&&$('prints').open){
+        link.photo=blob;
         if(blob)link.href=routeURL=URL.createObjectURL(blob);
         else link.href=canvas.toDataURL('image/png');
         const preview=$('printPreview');
@@ -2860,6 +2862,25 @@ function prepareRoute(author){
   });
 }
 $('prints').addEventListener('close',clearRoutePrint);
+
+// Same save path as EP.01: on phones hand the file to the share sheet, which
+// can save to Photos and also works inside in-app browsers. Anything else
+// (desktop, no file sharing, share error) keeps the plain download link.
+function phoneShare(link,name){
+  link.addEventListener('click',e=>{
+    const blob=link.photo;
+    const phone=/Android|iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+    if(!blob||!phone||link.plain||typeof File!=='function')return;
+    const file=new File([blob],name,{type:blob.type});
+    if(!navigator.share||!navigator.canShare||!navigator.canShare({files:[file]}))return;
+    e.preventDefault();
+    navigator.share({files:[file]}).catch(err=>{
+      if(err.name==='AbortError')return;
+      link.plain=true;link.click();link.plain=false;
+    });
+  });
+}phoneShare($('saveAll'),'ttwittwi-tour-album.png');
+phoneShare($('download'),'ttwittwi-tour-schedule.png');
 
 </script>
 <script>
